@@ -54,6 +54,8 @@ struct stw_device
    CRITICAL_SECTION screen_mutex;
    bool screen_initialized;
    struct pipe_screen *screen;
+   unsigned screen_refcount;
+   bool screen_kept;
 
    /* Cache some pipe_caps.* */
    unsigned max_2d_length;
@@ -98,6 +100,21 @@ extern struct stw_device *stw_dev;
 
 bool
 stw_init_screen(HDC hdc);
+
+void
+stw_destroy_screen(void);
+
+bool
+stw_screen_acquire(HDC hdc);
+
+void
+stw_screen_unref(void);
+
+void
+stw_screen_release(void);
+
+void
+stw_screen_keep(void);
 
 struct stw_device *
 stw_get_device(void);

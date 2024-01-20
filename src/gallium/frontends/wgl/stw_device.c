@@ -30,6 +30,7 @@
 #include <windows.h>
 
 #include "glapi/glapi/glapi.h"
+#include "util/u_atomic.h"
 #include "util/u_debug.h"
 #include "util/u_math.h"
 #include "util/u_memory.h"
@@ -54,7 +55,7 @@ struct stw_device *stw_dev = NULL;
 static int
 get_refresh_rate(void)
 {
-#ifndef _GAMING_XBOX
+#if !defined _GAMING_XBOX && !defined _XBOX_UWP
    DEVMODE devModes = { .dmSize = sizeof(DEVMODE) };
 
    if (EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &devModes)) {
@@ -190,6 +191,104 @@ stw_init_screen(HDC hdc)
    return stw_dev->screen != NULL;
 }
 
+static void
+stw_destroy_screen_locked(void)
+{
+   stw_framebuffer_cleanup();
+
+   st_screen_destroy(stw_dev->fscreen);
+   memset(stw_dev->fscreen, 0, sizeof(*stw_dev->fscreen));
+   stw_dev->fscreen->broken_invalidate = true;
+
+   if (stw_dev->screen)
+      stw_dev->screen->destroy(stw_dev->screen);
+   stw_dev->screen = NULL;
+   stw_dev->screen_initialized = false;
+   stw_dev->screen_kept = false;
+
+   /* Options are reinit when recreating the screen. */
+   free(stw_dev->st_options.force_explicit_uniform_loc_zero);
+   free(stw_dev->st_options.force_gl_vendor);
+   free(stw_dev->st_options.force_gl_renderer);
+   free(stw_dev->st_options.mesa_extension_override);
+   memset(&stw_dev->st_options, 0, sizeof(stw_dev->st_options));
+   driDestroyOptionCache(&stw_dev->option_cache);
+   driDestroyOptionInfo(&stw_dev->option_info);
+   memset(&stw_dev->option_cache, 0, sizeof(stw_dev->option_cache));
+   memset(&stw_dev->option_info, 0, sizeof(stw_dev->option_info));
+
+   util_dynarray_fini(&stw_dev->pixelformats);
+   stw_dev->pixelformat_count = 0;
+}
+
+/**
+ * Destroy the screen when no references remain to avoid releasing
+ * the device under the loader lock in DllMain.
+ *
+ * Must not be called with fb_mutex held.
+ */
+void
+stw_destroy_screen(void)
+{
+   EnterCriticalSection(&stw_dev->screen_mutex);
+
+   if (stw_dev->screen_initialized && !p_atomic_read(&stw_dev->screen_refcount))
+      stw_destroy_screen_locked();
+
+   LeaveCriticalSection(&stw_dev->screen_mutex);
+}
+
+/**
+ * Initialize the screen and acquire a reference.
+ */
+bool
+stw_screen_acquire(HDC hdc)
+{
+   bool ret;
+
+   EnterCriticalSection(&stw_dev->screen_mutex);
+   ret = stw_init_screen(hdc);
+   if (ret)
+      p_atomic_inc(&stw_dev->screen_refcount);
+   LeaveCriticalSection(&stw_dev->screen_mutex);
+
+   return ret;
+}
+
+/**
+ * Drop a ref without destroying the screen.
+ * Call stw_destroy_screen() after releasing the fb_mutex.
+ */
+void
+stw_screen_unref(void)
+{
+   assert(p_atomic_read(&stw_dev->screen_refcount) > 0);
+   p_atomic_dec(&stw_dev->screen_refcount);
+}
+
+void
+stw_screen_release(void)
+{
+   stw_screen_unref();
+   stw_destroy_screen();
+}
+
+/**
+ * Keep the screen alive across window recreation on desktop WGL.
+ */
+void
+stw_screen_keep(void)
+{
+#if !defined(_GAMING_XBOX) && !defined(_XBOX_UWP)
+   EnterCriticalSection(&stw_dev->screen_mutex);
+   if (stw_dev->screen_initialized && !stw_dev->screen_kept) {
+      stw_dev->screen_kept = true;
+      p_atomic_inc(&stw_dev->screen_refcount);
+   }
+   LeaveCriticalSection(&stw_dev->screen_mutex);
+#endif
+}
+
 struct stw_device *
 stw_get_device(void)
 {
@@ -233,30 +332,18 @@ stw_cleanup(void)
       return;
    }
 
-   free(stw_dev->st_options.force_explicit_uniform_loc_zero);
-   free(stw_dev->st_options.force_gl_vendor);
-   free(stw_dev->st_options.force_gl_renderer);
-   free(stw_dev->st_options.mesa_extension_override);
-   driDestroyOptionCache(&stw_dev->option_cache);
-   driDestroyOptionInfo(&stw_dev->option_info);
+   EnterCriticalSection(&stw_dev->screen_mutex);
+   stw_destroy_screen_locked();
+   LeaveCriticalSection(&stw_dev->screen_mutex);
+   FREE(stw_dev->fscreen);
 
    handle_table_destroy(stw_dev->ctx_table);
-
-   stw_framebuffer_cleanup();
 
    DeleteCriticalSection(&stw_dev->fb_mutex);
    DeleteCriticalSection(&stw_dev->ctx_mutex);
    DeleteCriticalSection(&stw_dev->screen_mutex);
 
-   st_screen_destroy(stw_dev->fscreen);
-   FREE(stw_dev->fscreen);
-
-   if (stw_dev->screen)
-      stw_dev->screen->destroy(stw_dev->screen);
-
    stw_tls_cleanup();
-
-   util_dynarray_fini(&stw_dev->pixelformats);
 
    stw_dev = NULL;
 }

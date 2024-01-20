@@ -196,6 +196,8 @@ wgl_display_destroy(_EGLDisplay *disp)
    struct wgl_egl_display *wgl_dpy = wgl_egl_display(disp);
 
    st_screen_destroy(&wgl_dpy->base);
+   if (wgl_dpy->screen)
+      stw_screen_release();
    free(wgl_dpy);
 }
 
@@ -237,7 +239,7 @@ wgl_initialize_impl(_EGLDisplay *disp, HDC hdc)
    disp->DriverData = (void *)wgl_dpy;
    wgl_dpy->parent = disp;
 
-   if (!stw_init_screen(hdc)) {
+   if (!stw_screen_acquire(hdc)) {
       err = "wgl: failed to initialize screen";
       goto cleanup;
    }
@@ -790,7 +792,11 @@ wgl_wait_native(EGLint engine)
    if (engine != EGL_CORE_NATIVE_ENGINE)
       return _eglError(EGL_BAD_PARAMETER, "eglWaitNative");
    /* It's unclear what "native" means, but GDI is as good a guess as any */
+#ifdef _XBOX_UWP
+   // wglSwapIntervalEXT(TRUE);
+#else
    GdiFlush();
+#endif
    return EGL_TRUE;
 }
 

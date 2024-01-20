@@ -172,6 +172,9 @@ stw_create_context_attribs(HDC hdc, INT iLayerPlane, struct stw_context *shareCt
    if (iLayerPlane != 0)
       return 0;
 
+   if (!stw_screen_acquire(hdc))
+      return 0;
+
    if (shareCtx != NULL)
       shareCtx->shared = true;
 
@@ -262,6 +265,7 @@ stw_create_context_attribs(HDC hdc, INT iLayerPlane, struct stw_context *shareCt
 no_st_ctx:
    FREE(ctx);
 no_ctx:
+   stw_screen_release();
    return NULL;
 }
 
@@ -269,6 +273,8 @@ DHGLRC
 stw_create_context_handle(struct stw_context *ctx, DHGLRC handle)
 {
    assert(ctx->dhglrc == 0);
+
+   stw_screen_keep();
 
    stw_lock_contexts(stw_dev);
    if (handle) {
@@ -305,6 +311,8 @@ stw_destroy_context(struct stw_context *ctx)
 
    st_destroy_context(ctx->st);
    FREE(ctx);
+
+   stw_screen_release();
 }
 
 
@@ -329,9 +337,26 @@ DrvDeleteContext(DHGLRC dhglrc)
       if (curctx == ctx)
          st_api_make_current(NULL, NULL, NULL);
 
+#ifdef _XBOX_UWP
+      /* Release the cached pixel format before destroying the screen. */
+      ReleaseDC(WindowFromDC(ctx->hDrawDC), ctx->hDrawDC);
+#endif
+
       stw_destroy_context(ctx);
       ret = true;
    }
+
+#ifdef _XBOX_UWP
+   /* UWP doesn't get WM_DESTROY, so clean up after the last context. */
+   stw_lock_contexts(stw_dev);
+   bool last = !handle_table_get_first_handle(stw_dev->ctx_table);
+   stw_unlock_contexts(stw_dev);
+
+   if (last) {
+      stw_framebuffer_cleanup();
+      stw_destroy_screen();
+   }
+#endif
 
    return ret;
 }
