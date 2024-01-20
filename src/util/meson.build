@@ -445,6 +445,26 @@ idep_parson = declare_dependency(
   link_with :  _libparson,
 )
 
+if with_uwp
+  files_uwp_util = [
+    'uwp_util.cpp',
+    'uwp_util.h'
+  ]
+
+  _libuwputil = static_library(
+    'uwputil',
+    files_uwp_util,
+    dependencies: idep_mesautil
+  )
+
+  idep_uwputil = declare_dependency(
+    link_with : _libuwputil,
+  )
+
+  install_headers('uwp_util.h')
+
+endif
+
 if with_tests
   # DRI_CONF macros use designated initializers (required for union
   # initializaiton), so we need c++2a since gtest forces us to use c++

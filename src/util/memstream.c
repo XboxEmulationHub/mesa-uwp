@@ -34,7 +34,7 @@
 bool
 u_memstream_open(struct u_memstream *mem, char **bufp, size_t *sizep)
 {
-#ifdef _GAMING_XBOX
+#if defined(_GAMING_XBOX) || defined(_XBOX_UWP)
    int err = tmpfile_s(&mem->f);
    if (err == 0) {
       *bufp = NULL;
@@ -106,7 +106,7 @@ u_memstream_close(struct u_memstream *mem)
 
    fclose(f);
 
-#if defined(_WIN32) && !defined(_GAMING_XBOX)
+#if defined(_WIN32) && !defined(_GAMING_XBOX) && !defined(_XBOX_UWP)
    remove(mem->temp);
 #endif
 }

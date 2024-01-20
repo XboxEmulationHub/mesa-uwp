@@ -23,7 +23,7 @@ option(
   type : 'combo',
   value : 'auto',
   choices : [
-    'auto', 'x11', 'haiku', 'android', 'surfaceless',
+    'auto', 'x11', 'haiku', 'android', 'surfaceless', 'windows',
   ],
   description : 'the window system EGL assumes for EGL_DEFAULT_DISPLAY',
 )
@@ -82,7 +82,7 @@ option(
 option(
   'gallium-drivers',
   type : 'array',
-  value : ['auto'],
+  value : ['d3d12'],
   choices : [
     'all', 'auto',
     'asahi', 'crocus', 'd3d12', 'ethosu', 'etnaviv', 'freedreno', 'i915', 'iris',
@@ -205,7 +205,7 @@ option(
 option(
   'vulkan-drivers',
   type : 'array',
-  value : ['auto'],
+  value : ['microsoft-experimental'],
   choices : ['auto', 'amd', 'broadcom', 'freedreno', 'intel', 'intel_hasvk',
              'panfrost', 'swrast', 'virtio', 'imagination',
              'microsoft-experimental', 'nouveau', 'asahi', 'gfxstream',
@@ -222,7 +222,7 @@ option(
   'freedreno-kmds',
   type : 'array',
   value : ['msm'],
-  choices : ['msm', 'kgsl', 'virtio', 'wsl'],
+  choices : ['msm', 'kgsl', 'virtio'],
   description : 'List of kernel-mode drivers to enable for freedreno ' +
                 'gallium and vulkan driver',
 )
@@ -342,6 +342,7 @@ option(
 option(
   'gles2',
   type : 'feature',
+  value : 'enabled',
   deprecated: {'true': 'enabled', 'false': 'disabled'},
   description : 'Build support for OpenGL ES 2.x and 3.x'
 )
@@ -378,7 +379,7 @@ option(
 option(
   'glx',
   type : 'combo',
-  value : 'auto',
+  value : 'disabled',
   choices : ['auto', 'disabled', 'dri', 'xlib'],
   description : 'Build support for GLX platform'
 )
@@ -386,6 +387,7 @@ option(
 option(
   'egl',
   type : 'feature',
+  value : 'enabled',
   deprecated: {'true': 'enabled', 'false': 'disabled'},
   description : 'Build support for EGL platform'
 )
@@ -429,6 +431,7 @@ option(
 option(
   'llvm',
   type : 'feature',
+  value: 'disabled',
   deprecated: {'true': 'enabled', 'false': 'disabled'},
   description : 'Build with LLVM support.'
 )
@@ -556,7 +559,7 @@ option(
 option(
   'tools',
   type : 'array',
-  value : [],
+  value : ['glsl'],
   choices : ['amd', 'asahi', 'dlclose-skip', 'drm-shim', 'etnaviv', 'freedreno',  
              'gamma', 'glsl', 'imagination', 'intel', 'intel-ui', 'lima', 'nir',
              'nouveau', 'panfrost', 'zink', 'all'],
@@ -724,7 +727,7 @@ option(
 option(
   'video-codecs',
   type : 'array',
-  value : ['all_free'],
+  value : [],
   choices: [
     'all', 'all_free', 'vc1dec', 'h264dec', 'h264enc', 'h265dec', 'h265enc',
     'av1dec', 'av1enc', 'vp9dec', 'mpeg12dec', 'jpegdec'

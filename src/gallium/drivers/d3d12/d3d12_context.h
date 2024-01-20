@@ -285,7 +285,7 @@ struct d3d12_context {
    struct d3d12_descriptor_handle null_sampler;
 
    PFN_D3D12_SERIALIZE_VERSIONED_ROOT_SIGNATURE D3D12SerializeVersionedRootSignature;
-#ifndef _GAMING_XBOX
+#if !defined(_GAMING_XBOX) && !defined(_XBOX_UWP)
    ID3D12DeviceConfiguration *dev_config;
 #endif
 #ifdef _WIN32

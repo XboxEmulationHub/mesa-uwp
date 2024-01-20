@@ -25,11 +25,14 @@ st_context_teximage
 st_screen_destroy
 stw_get_device
 stw_init_screen
+stw_screen_acquire
+stw_screen_release
 stw_get_current_context
 stw_get_current_dc
 stw_pixelformat_choose
 stw_pixelformat_get
 stw_pixelformat_get_info
+stw_pixelformat_get_count
 stw_override_opengl32_entry_points
 stw_create_context_attribs
 stw_destroy_context
@@ -53,3 +56,16 @@ stw_interop_flush_objects
 
 _mesa_glapi_get_proc_address
 _mesa_glapi_get_dispatch
+
+; UWP GDI stub functions - exported so EGL can use them
+; these replace Win32 GDI functions that aren't available on UWP
+GetDC
+ReleaseDC
+GetClientRect
+DestroyWindow
+GetPixelFormat
+DescribePixelFormat
+SetPixelFormat
+WindowFromDC
+CreateWindowEx
+AdjustWindowRectEx

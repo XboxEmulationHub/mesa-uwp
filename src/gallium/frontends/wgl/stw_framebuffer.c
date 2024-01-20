@@ -125,6 +125,8 @@ stw_framebuffer_release_locked(struct stw_framebuffer *fb,
    DeleteCriticalSection(&fb->mutex);
 
    FREE( fb );
+
+   stw_screen_unref();
 }
 
 
@@ -178,7 +180,9 @@ stw_framebuffer_get_size(struct stw_framebuffer *fb)
 
    client_pos.x = 0;
    client_pos.y = 0;
-#ifndef _GAMING_XBOX
+
+//TODO: This might be necessary for multi-window UWP applications?
+#if !defined _GAMING_XBOX && !defined _XBOX_UWP
    if (ClientToScreen(fb->hWnd, &client_pos) &&
        GetWindowRect(fb->hWnd, &window_rect)) {
       fb->client_rect.left = client_pos.x - window_rect.left;
@@ -206,7 +210,7 @@ stw_framebuffer_get_size(struct stw_framebuffer *fb)
 }
 
 
-#ifndef _GAMING_XBOX
+#if !defined _GAMING_XBOX && !defined _XBOX_UWP
 /**
  * @sa http://msdn.microsoft.com/en-us/library/ms644975(VS.85).aspx
  * @sa http://msdn.microsoft.com/en-us/library/ms644960(VS.85).aspx
@@ -266,7 +270,7 @@ stw_call_window_proc(int nCode, WPARAM wParam, LPARAM lParam)
 
    return CallNextHookEx(tls_data->hCallWndProcHook, nCode, wParam, lParam);
 }
-#else
+#elif !defined _XBOX_UWP
 LRESULT CALLBACK
 stw_call_window_proc_xbox(HWND hWnd, UINT message,
                           WPARAM wParam, LPARAM lParam)
@@ -290,6 +294,9 @@ stw_call_window_proc_xbox(HWND hWnd, UINT message,
             stw_framebuffer_release_locked(fb, st);
          }
          stw_unlock_framebuffers(stw_dev);
+
+         if (fb)
+            stw_destroy_screen();
       }
    }
 
@@ -313,9 +320,14 @@ stw_framebuffer_create(HDC hdc, HWND hWnd, const struct stw_pixelformat_info *pf
 {
    struct stw_framebuffer *fb;
 
-   fb = CALLOC_STRUCT( stw_framebuffer );
-   if (fb == NULL)
+   if (!stw_screen_acquire(hdc))
       return NULL;
+
+   fb = CALLOC_STRUCT( stw_framebuffer );
+   if (fb == NULL) {
+      stw_screen_release();
+      return NULL;
+   }
 
    fb->hWnd = hWnd;
    fb->hDC = hdc;
@@ -346,6 +358,7 @@ stw_framebuffer_create(HDC hdc, HWND hWnd, const struct stw_pixelformat_info *pf
    fb->drawable = stw_st_create_framebuffer( fb, fscreen );
    if (!fb->drawable) {
       FREE( fb );
+      stw_screen_release();
       return NULL;
    }
 
@@ -552,6 +565,8 @@ DrvSetPixelFormat(HDC hdc, LONG iPixelFormat)
    }
 
    stw_framebuffer_unlock( fb );
+
+   stw_screen_keep();
 
    /* Some applications mistakenly use the undocumented wglSetPixelFormat
     * function instead of SetPixelFormat, so we call SetPixelFormat here to

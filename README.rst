@@ -1,16 +1,23 @@
 `Mesa <https://mesa3d.org>`_ - The 3D Graphics Library
 ======================================================
 
+Build and install for UWP
+-------------------------
 
-Source
-------
+Building for UWP requires Meson with UWP subsystem support.
 
-This repository lives at https://gitlab.freedesktop.org/mesa/mesa.
-Other repositories are likely forks, and code found there is not supported.
+For build instructions, see the `Mesa-UWP compilation guide
+<https://wiki.sternserv.xyz/docs/development/compiling-mesa-guide>`_.
 
+Please report UWP and Xbox specific issues to this repository.
 
-Build & install
+Upstream Source
 ---------------
+
+This repository is based on https://gitlab.freedesktop.org/mesa/mesa.
+
+Upstream Build & install
+------------------------
 
 You can find more information in our documentation (`docs/install.rst
 <https://docs.mesa3d.org/install.html>`_), but the recommended way is to use

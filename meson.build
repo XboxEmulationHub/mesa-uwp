@@ -114,6 +114,7 @@ with_vulkan_screenshot_layer = get_option('vulkan-layers').contains('screenshot'
 with_vulkan_vram_report_limit_layer = get_option('vulkan-layers').contains('vram-report-limit')
 with_vulkan_anti_lag_layer = get_option('vulkan-layers').contains('anti-lag')
 with_tools = get_option('tools')
+with_uwp = host_machine.subsystem() == 'uwp'
 if with_tools.contains('all')
   with_tools = [
     'amd',
@@ -576,6 +577,10 @@ if with_egl
 
   # All the other platforms can be detected and cannot reach the native platform code
   _undetectable_platforms = ['x11', 'haiku', 'android', 'surfaceless']
+  # UWP cannot detect the native platform from an HDC.
+  if with_uwp
+    _undetectable_platforms += 'windows'
+  endif
 
   # Don't enforce the native platform if none of the undetectable platforms are enabled
   _undetectable_platforms_enabled = []
